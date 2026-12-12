@@ -54,4 +54,7 @@ export const checkUpdates = () => invoke<UpdateStatus>("check_updates");
 
 /** `true` si se instaló una versión nueva, `false` si ya estaba al día. */
 export const installUpdate = () => invoke<boolean>("install_update");
+
+/** Cierra la app y abre la versión recién instalada. */
+export const relaunchApp = () => invoke<void>("relaunch_app");
 export const openRepo = () => invoke<void>("open_repo");

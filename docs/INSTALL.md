@@ -1,17 +1,17 @@
 # Instalación
 
-Todos los paquetes se publican en la página de [Releases](https://github.com/marioxdlolhola/Display00/releases/latest). Los nombres de archivo de la versión 0.5.2 son:
+Todos los paquetes se publican en la página de [Releases](https://github.com/marioxdlolhola/Display00/releases/latest). Los nombres de archivo de la versión 0.5.3 son:
 
 | Archivo | Para |
 |---|---|
-| `Display00_0.5.2_amd64.deb` | Debian, Ubuntu y derivadas |
-| `Display00-0.5.2-1.x86_64.rpm` | Fedora, openSUSE |
-| `Display00_0.5.2_amd64.AppImage` | cualquier distro x86_64 |
-| `display00-0.5.2-linux-x86_64.tar.gz` | binarios + unidad systemd + `.desktop` + iconos |
+| `Display00_0.5.3_amd64.deb` | Debian, Ubuntu y derivadas |
+| `Display00-0.5.3-1.x86_64.rpm` | Fedora, openSUSE |
+| `Display00_0.5.3_amd64.AppImage` | cualquier distro x86_64 |
+| `display00-0.5.3-linux-x86_64.tar.gz` | binarios + unidad systemd + `.desktop` + iconos |
 | `SHA256SUMS` | sumas de verificación de todo lo anterior |
 | `SHA256SUMS.minisig` | firma minisign de `SHA256SUMS` |
 
-> En versiones posteriores el número cambia en el nombre del archivo. Los comandos usan `releases/latest/download/<archivo>`; sustituye `0.5.2` por la versión actual.
+> En versiones posteriores el número cambia en el nombre del archivo. Los comandos usan `releases/latest/download/<archivo>`; sustituye `0.5.3` por la versión actual.
 
 Requisitos comunes: Hyprland (Lua 0.55+ o `hyprland.conf` clásico), `webkit2gtk-4.1` y GTK 3. Los paquetes `.deb` y `.rpm` ya los declaran como dependencias.
 
@@ -133,10 +133,10 @@ journalctl --user -u display00d -f
 Compatible con Debian 12+ y Ubuntu 22.04+ (el paquete se compila en Ubuntu 22.04, glibc 2.35).
 
 ```sh
-wget https://github.com/marioxdlolhola/Display00/releases/latest/download/Display00_0.5.2_amd64.deb
+wget https://github.com/marioxdlolhola/Display00/releases/latest/download/Display00_0.5.3_amd64.deb
 wget https://github.com/marioxdlolhola/Display00/releases/latest/download/SHA256SUMS
 sha256sum --ignore-missing -c SHA256SUMS
-sudo apt install ./Display00_0.5.2_amd64.deb
+sudo apt install ./Display00_0.5.3_amd64.deb
 ```
 
 `apt` resuelve `libwebkit2gtk-4.1-0` y `libgtk-3-0`. Instala `/usr/bin/display00`, `/usr/bin/display00d` y la unidad `/usr/lib/systemd/user/display00d.service`, que el paquete habilita para todos los usuarios (ver [Servicio siempre activo](#servicio-siempre-activo)).
@@ -146,7 +146,7 @@ Después: `display00`
 ## Fedora y openSUSE (.rpm)
 
 ```sh
-wget https://github.com/marioxdlolhola/Display00/releases/latest/download/Display00-0.5.2-1.x86_64.rpm
+wget https://github.com/marioxdlolhola/Display00/releases/latest/download/Display00-0.5.3-1.x86_64.rpm
 wget https://github.com/marioxdlolhola/Display00/releases/latest/download/SHA256SUMS
 sha256sum --ignore-missing -c SHA256SUMS
 ```
@@ -154,13 +154,13 @@ sha256sum --ignore-missing -c SHA256SUMS
 Fedora:
 
 ```sh
-sudo dnf install ./Display00-0.5.2-1.x86_64.rpm
+sudo dnf install ./Display00-0.5.3-1.x86_64.rpm
 ```
 
 openSUSE (el paquete no está firmado):
 
 ```sh
-sudo zypper install --allow-unsigned-rpm ./Display00-0.5.2-1.x86_64.rpm
+sudo zypper install --allow-unsigned-rpm ./Display00-0.5.3-1.x86_64.rpm
 ```
 
 Dependencias declaradas por soname (`libwebkit2gtk-4.1.so.0` y `libgtk-3.so.0`), que resuelven igual en Fedora y openSUSE. **Versiones 0.4.8 y anteriores en openSUSE:** declaraban `webkit2gtk4.1`, un nombre de Fedora que zypper no encuentra; instala `libwebkit2gtk-4_1-0` y `gtk3` y usa el [AppImage](#cualquier-distro-appimage) o el [tar.gz](#cualquier-distro-targz). Instala `/usr/bin/display00` y `/usr/bin/display00d`.
@@ -178,7 +178,7 @@ cd Display00/packaging/arch
 makepkg -si
 ```
 
-Este `PKGBUILD` descarga el tarball de la etiqueta `v0.5.2` de GitHub (necesita que esa etiqueta exista) y compila con `rust`, `nodejs` y `pnpm`. Para compilar la rama principal, usa `PKGBUILD-git`:
+Este `PKGBUILD` descarga el tarball de la etiqueta `v0.5.3` de GitHub (necesita que esa etiqueta exista) y compila con `rust`, `nodejs` y `pnpm`. Para compilar la rama principal, usa `PKGBUILD-git`:
 
 ```sh
 cp PKGBUILD-git PKGBUILD   # en una carpeta de trabajo limpia
@@ -250,15 +250,15 @@ Con Nix, `display00` queda en el `PATH` del perfil o del sistema (al instalar el
 ## Cualquier distro: AppImage
 
 ```sh
-wget https://github.com/marioxdlolhola/Display00/releases/latest/download/Display00_0.5.2_amd64.AppImage
-chmod +x Display00_0.5.2_amd64.AppImage
-./Display00_0.5.2_amd64.AppImage
+wget https://github.com/marioxdlolhola/Display00/releases/latest/download/Display00_0.5.3_amd64.AppImage
+chmod +x Display00_0.5.3_amd64.AppImage
+./Display00_0.5.3_amd64.AppImage
 ```
 
 - Las AppImage necesitan **FUSE 2** (`libfuse2` / `libfuse2t64` en Debian/Ubuntu 24.04+, `fuse2` en Arch, `fuse` en Fedora, `libfuse2` en openSUSE, `fuse` en Void). Sin FUSE, ejecuta con:
 
   ```sh
-  ./Display00_0.5.2_amd64.AppImage --appimage-extract-and-run
+  ./Display00_0.5.3_amd64.AppImage --appimage-extract-and-run
   ```
 
   (la actualización automática y el servicio siguen funcionando: el daemon se copia a `~/.local/share/display00/`).
@@ -267,7 +267,7 @@ chmod +x Display00_0.5.2_amd64.AppImage
 - No se integra en el menú de aplicaciones por sí sola. Para tener el comando `display00`, entrada de menú e icono, usa el `install.sh` (desde un clon del repositorio):
 
   ```sh
-  ./scripts/install.sh --appimage /ruta/Display00_0.5.2_amd64.AppImage
+  ./scripts/install.sh --appimage /ruta/Display00_0.5.3_amd64.AppImage
   ```
 
   Lo instala como `~/.local/bin/display00` (con `.desktop` e icono); `--uninstall` lo elimina. Alternativa manual, solo el comando:
@@ -281,9 +281,9 @@ Después: `display00` (asegúrate de que `~/.local/bin` está en el `PATH`).
 ## Cualquier distro: tar.gz
 
 ```sh
-wget https://github.com/marioxdlolhola/Display00/releases/latest/download/display00-0.5.2-linux-x86_64.tar.gz
-tar xzf display00-0.5.2-linux-x86_64.tar.gz
-cd display00-0.5.2-linux-x86_64
+wget https://github.com/marioxdlolhola/Display00/releases/latest/download/display00-0.5.3-linux-x86_64.tar.gz
+tar xzf display00-0.5.3-linux-x86_64.tar.gz
+cd display00-0.5.3-linux-x86_64
 ```
 
 Contiene `display00`, `display00d`, `display00d.service`, `display00.desktop`, `icons/`, `install.sh`, `LICENSE` y `README.md`. La forma recomendada es el `install.sh` incluido, que **no compila nada** (instala los binarios que lleva al lado), crea la unidad de usuario con la ruta correcta, deja el marcador que permite la actualización automática y activa el servicio:
@@ -427,12 +427,12 @@ Cada versión publicada en GitHub va **firmada con minisign** (`SHA256SUMS` + `S
 | Instalación | Actualización |
 |---|---|
 | `.deb` / `.rpm` | un temporizador del sistema, `display00-update.timer` (root), comprueba cada 6 h e instala solo; se omite si **cualquier** usuario tiene desactivado «Actualizar automáticamente» |
-| AppImage / `install.sh` | el propio servicio `display00d` se actualiza en segundo plano cada 6 h |
+| AppImage / `install.sh` | el propio servicio `display00d` mira cada minuto si hay versión nueva (sin gastar el cupo de la API de GitHub) y la instala en segundo plano en cuanto se publica |
 | AUR | tu ayudante de AUR (`yay -Syu`) |
 | Nix | `nix flake update` y reconstruir |
 | Compilado desde el código | `git pull` (y volver a compilar) |
 
-En la app: **Ajustes → Actualizaciones** muestra la versión, permite buscar, **instalar ahora** y tiene el interruptor **Actualizar automáticamente**. Si hay una versión nueva que no se instala sola (AUR, Nix, código), aparece un aviso en la barra.
+En la app: **Ajustes → Actualizaciones** muestra la versión, permite buscar, **instalar ahora** y tiene el interruptor **Actualizar automáticamente**. Si hay una versión nueva que no se instala sola (AUR, Nix, código), aparece un aviso en la barra. Cuando se instala una versión nueva con la app abierta (en segundo plano o con **Instalar ahora**), la app se reinicia sola con la versión nueva; si tienes cambios sin aplicar o una prueba pendiente de confirmar, espera a que termines.
 
 Con `.deb`/`.rpm`:
 

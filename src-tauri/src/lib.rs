@@ -1,3 +1,4 @@
+pub mod relaunch;
 mod watch;
 
 use display00_core::ipc::{Flavor, Hyprland};
@@ -605,6 +606,12 @@ async fn install_update() -> Result<bool, String> {
     .await
 }
 
+/// Cierra la app y arranca la versión recién instalada.
+#[tauri::command]
+fn relaunch_app(app: AppHandle) -> Result<(), String> {
+    relaunch::relaunch(&app)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     // Una segunda ejecución solo enfoca la ventana de la primera.
@@ -617,6 +624,7 @@ pub fn run() {
         .setup(move |app| {
             serve_focus(instance, app.handle().clone());
             watch::spawn(app.handle().clone());
+            relaunch::watch(app.handle().clone());
             // El daemon siempre debe estar activo (AppImage, primera ejecución...).
             std::thread::spawn(|| {
                 if let Err(e) = service::ensure_running() {
@@ -648,6 +656,7 @@ pub fn run() {
             update_status,
             check_updates,
             install_update,
+            relaunch_app,
             open_repo
         ])
         .build(tauri::generate_context!())

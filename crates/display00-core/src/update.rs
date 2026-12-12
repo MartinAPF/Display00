@@ -12,7 +12,7 @@ use sha2::{Digest, Sha256};
 
 use crate::service;
 
-const REPO: &str = "marioxdlolhola/Display00";
+const REPO: &str = "mmgonzalez66/Display00";
 const PUBKEY: &str = include_str!("../../../packaging/minisign.pub");
 const CHECK_EVERY: u64 = 3600;
 /// Error de [`install`] cuando ya no hay nada que instalar (no es un fallo real).
@@ -626,6 +626,59 @@ fn download(url: &str, dest: &Path) -> Result<(), String> {
     }
 }
 
+/// Versión canónica del tag al que redirige `github.com/<repo>/releases/latest`
+/// (`.../releases/tag/v0.5.3`). `None` si no apunta a un tag (sin versiones publicadas).
+pub fn version_from_release_url(url: &str) -> Option<String> {
+    let tag = url.trim().split("/releases/tag/").nth(1)?;
+    let tag = tag.split(['?', '#', '/']).next()?;
+    parse_version(tag).map(|(a, b, c)| format!("{a}.{b}.{c}"))
+}
+
+/// Última versión publicada, consultada de forma barata: una petición HEAD a la página web
+/// `releases/latest` (sigue la redirección hasta el tag). No gasta el cupo de la API de
+/// GitHub (60 consultas/hora sin autenticar), así que se puede llamar cada minuto. Igual
+/// que la API, nunca devuelve borradores: la versión ya tiene todos sus ficheros.
+pub fn latest_version_quick() -> Result<String, String> {
+    let url = format!("https://github.com/{REPO}/releases/latest");
+    let out = Command::new("curl")
+        .args([
+            "-q",
+            "-sSIL",
+            "--proto",
+            "=https",
+            "--proto-redir",
+            "=https",
+            "--max-redirs",
+            "5",
+            "--connect-timeout",
+            "10",
+            "--max-time",
+            "15",
+            "-A",
+            "Display00-updater",
+            "-o",
+            "/dev/null",
+            "-w",
+            "%{http_code} %{url_effective}",
+            &url,
+        ])
+        .stdin(Stdio::null())
+        .stderr(Stdio::null())
+        .output()
+        .map_err(|e| format!("curl: {e}"))?;
+    let text = String::from_utf8_lossy(&out.stdout);
+    let (code, effective) = text.trim().split_once(' ').unwrap_or(("0", ""));
+    let code: u32 = code.parse().unwrap_or(0);
+    if !out.status.success() || !(200..300).contains(&code) {
+        return Err(if code >= 400 {
+            http_error(code, &url)
+        } else {
+            format!("no se pudo consultar {url} ({NET_HINT})")
+        });
+    }
+    version_from_release_url(effective).ok_or_else(|| format!("{url} no apunta a ninguna versión"))
+}
+
 fn latest_release() -> Result<Release, String> {
     let body = http_get(&format!(
         "https://api.github.com/repos/{REPO}/releases/latest"
@@ -969,6 +1022,17 @@ mod tests {
             .collect();
         assert_eq!(left, ["install.lock"]);
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn version_de_la_redireccion() {
+        let base = "https://github.com/mmgonzalez66/Display00/releases";
+        assert_eq!(version_from_release_url(&format!("{base}/tag/v0.5.3")).as_deref(), Some("0.5.3"));
+        assert_eq!(version_from_release_url(&format!("{base}/tag/0.6.0?x=1")).as_deref(), Some("0.6.0"));
+        assert_eq!(version_from_release_url(&format!("{base}/tag/v1.2.3-rc.1")).as_deref(), Some("1.2.3"));
+        // Sin versiones publicadas GitHub redirige a la lista.
+        assert_eq!(version_from_release_url(base), None);
+        assert_eq!(version_from_release_url(&format!("{base}/tag/basura")), None);
     }
 
     #[test]

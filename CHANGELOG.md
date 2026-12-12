@@ -3,6 +3,14 @@
 Todos los cambios relevantes de Display00 se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
+## [0.5.3] - 2026-12-12
+
+### Mejoras
+
+- Las actualizaciones llegan al momento: el servicio mira cada minuto si hay una versión nueva publicada (una consulta mínima a la web de GitHub, sin gastar el cupo de su API) y la instala en segundo plano en cuanto aparece, en lugar de esperar hasta una hora.
+- La app se reinicia sola al actualizarse, tanto si la versión nueva la instala el servicio en segundo plano como si pulsas **Instalar ahora**: ya no hace falta cerrarla y abrirla a mano. Si tienes cambios sin aplicar o una prueba pendiente de confirmar, espera a que termines.
+- El actualizador usa la nueva dirección del repositorio en GitHub.
+
 ## [0.5.2] - 2026-12-12
 
 ### Correcciones

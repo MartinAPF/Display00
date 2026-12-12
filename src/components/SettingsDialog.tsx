@@ -30,6 +30,8 @@ interface Props {
   onUpdate: (s: UpdateStatus) => void;
   autoUpdate: boolean;
   onAutoUpdate: (v: boolean) => void;
+  /** La nueva versión ya está instalada: App reinicia la aplicación. */
+  onInstalled: () => void;
   onToast: (msg: string, kind?: "ok" | "error") => void;
   changelog: ChangelogEntry[];
   /** Apartado que se muestra al abrir. */
@@ -112,7 +114,7 @@ function MemoryItem({ k, onForget }: { k: KnownMonitor; onForget: () => void }) 
   );
 }
 
-function UpdatesSection({ update, onUpdate, autoUpdate, onAutoUpdate, onToast }: Omit<Props, "onClose" | "autoOn" | "onRequestAuto" | "onRestore" | "changelog" | "initialSection">) {
+function UpdatesSection({ update, onUpdate, autoUpdate, onAutoUpdate, onInstalled, onToast }: Omit<Props, "onClose" | "autoOn" | "onRequestAuto" | "onRestore" | "changelog" | "initialSection">) {
   const [checking, setChecking] = useState(false);
   const [installing, setInstalling] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -144,8 +146,8 @@ function UpdatesSection({ update, onUpdate, autoUpdate, onAutoUpdate, onToast }:
         return;
       }
       const v = update.latest?.replace(/^v/, "") ?? "";
-      onToast(`Actualizado a v${v}. Reinicia Display00 para usar la nueva versión`);
       onUpdate({ ...update, available: false, current: v || update.current });
+      onInstalled();
     } catch (e) {
       setErr(String(e));
     } finally {

@@ -422,8 +422,12 @@ fn watch_binary_replaced() {
     });
 }
 
-/// Cada cuánto despierta el vigilante (barato: sin red salvo que toque).
+/// Margen para distinguir una suspensión (el reloj salta más de dos márgenes de golpe).
 const UPDATE_TICK: u64 = 300;
+/// Cada cuánto despierta el vigilante y sondea si hay versión nueva (petición HEAD barata
+/// a la web de GitHub, sin gastar el cupo de la API): una versión publicada se instala en
+/// cuestión de un minuto.
+const PROBE_EVERY: u64 = 60;
 const UPDATE_FIRST: u64 = 120;
 const UPDATE_RESUME: u64 = 60;
 const UPDATE_EVERY: u64 = 3600;
@@ -495,23 +499,87 @@ fn wall_now() -> u64 {
         .map_or(0, |d| d.as_secs())
 }
 
-/// Comprueba actualizaciones del AppImage / instalación local (en silencio).
+/// Sondeo rápido de versiones nuevas entre las consultas completas de cada hora.
+#[derive(Debug, Default)]
+struct Probe {
+    /// No sondear antes de este instante (retroceso tras fallos de red).
+    skip_until: u64,
+    errors: u32,
+    /// Última versión que el sondeo mandó instalar y cuándo: si la instalación falla o la
+    /// API aún no la ve, no se reintenta cada minuto (cada intento gasta cupo de la API).
+    tried: Option<(String, u64)>,
+}
+
+impl Probe {
+    fn due(&self, now: u64) -> bool {
+        now >= self.skip_until
+    }
+
+    /// Sin red: 2, 4, 8 y como mucho 10 min hasta el siguiente sondeo.
+    fn failed(&mut self, now: u64) {
+        self.errors = self.errors.saturating_add(1);
+        self.skip_until = now + (PROBE_EVERY << self.errors.min(4)).min(UPDATE_RETRY);
+    }
+
+    /// ¿Hay que instalar `latest` ya? `installed`: versión ya instalada por este proceso.
+    fn found(&mut self, now: u64, latest: &str, installed: Option<&str>) -> bool {
+        self.errors = 0;
+        self.skip_until = 0;
+        if !update::is_newer(latest, update::CURRENT) || installed == Some(latest) {
+            return false;
+        }
+        if let Some((v, t)) = &self.tried
+            && v == latest
+            && *t <= now
+            && now - t < UPDATE_RETRY
+        {
+            return false;
+        }
+        self.tried = Some((latest.to_string(), now));
+        true
+    }
+}
+
+/// ¿Esta instalación se actualiza sola sin pedir permisos (AppImage o local de usuario)?
+fn silent_kind() -> bool {
+    let kind = update::detect_install_kind();
+    kind == InstallKind::AppImage || (kind == InstallKind::Local && !update::local_is_system())
+}
+
+/// Comprueba actualizaciones del AppImage / instalación local (en silencio): sondea cada
+/// minuto y, además, hace la consulta completa a la API cada hora.
 fn watch_updates() {
     thread::spawn(|| {
         let mut sched =
             UpdateSchedule::new(wall_now(), update::cached().and_then(|c| c.last_check));
+        let mut probe = Probe::default();
         let mut last_msg: Option<String> = None;
         let mut installed: Option<String> = None;
         loop {
-            thread::sleep(Duration::from_secs(UPDATE_TICK));
+            thread::sleep(Duration::from_secs(PROBE_EVERY));
             let now = wall_now();
+            let auto = Settings::load().auto_update;
             if sched.due(now) {
-                let outcome = if Settings::load().auto_update {
+                let outcome = if auto {
                     auto_update_once(&mut last_msg, &mut installed)
                 } else {
                     CheckOutcome::Ok
                 };
                 sched.done(wall_now(), outcome);
+                continue;
+            }
+            if !auto || !probe.due(now) || !silent_kind() {
+                continue;
+            }
+            // Los fallos de red no se registran aquí: ya los anota la consulta de cada hora.
+            match update::latest_version_quick() {
+                Ok(v) if probe.found(now, &v, installed.as_deref()) => {
+                    log(&format!("[Display00] publicada la versión {v}"));
+                    let outcome = auto_update_once(&mut last_msg, &mut installed);
+                    sched.done(wall_now(), outcome);
+                }
+                Ok(_) => {}
+                Err(_) => probe.failed(now),
             }
         }
     });
@@ -528,10 +596,7 @@ fn log_changed(last: &mut Option<String>, msg: String) {
 /// `installed`: versión ya instalada por este proceso; si el reinicio no llegó a
 /// producirse, no se vuelve a descargar cada hora.
 fn auto_update_once(last_msg: &mut Option<String>, installed: &mut Option<String>) -> CheckOutcome {
-    let kind = update::detect_install_kind();
-    let silent =
-        kind == InstallKind::AppImage || (kind == InstallKind::Local && !update::local_is_system());
-    if !silent {
+    if !silent_kind() {
         return CheckOutcome::Ok;
     }
     match update::check_now() {
@@ -775,6 +840,38 @@ mod tests {
         s.next_at = 1_000_000 + 10 * UPDATE_EVERY;
         assert!(!s.due(1_000_000 + UPDATE_TICK));
         assert_eq!(s.next_at, 1_000_000 + UPDATE_TICK + UPDATE_EVERY);
+    }
+
+    #[test]
+    fn sondeo_instala_una_vez_por_version() {
+        let mut p = Probe::default();
+        let newer = "999.0.0";
+        assert!(!p.found(1000, update::CURRENT, None), "la versión actual no se instala");
+        assert!(p.found(1000, newer, None));
+        // Fallo o API aún sin la versión: no se reintenta cada minuto...
+        assert!(!p.found(1000 + PROBE_EVERY, newer, None));
+        // ...sino pasado el margen.
+        assert!(p.found(1000 + UPDATE_RETRY, newer, None));
+        // Ya instalada por este proceso (falta el reinicio): nada.
+        assert!(!p.found(1_000_000, newer, Some(newer)));
+        // Otra versión aún más nueva: enseguida.
+        assert!(p.found(1000 + UPDATE_RETRY + 1, "999.0.1", None));
+    }
+
+    #[test]
+    fn sondeo_retrocede_sin_red() {
+        let mut p = Probe::default();
+        assert!(p.due(0));
+        let waits: Vec<u64> = (0..6)
+            .map(|_| {
+                p.failed(1000);
+                p.skip_until - 1000
+            })
+            .collect();
+        assert_eq!(waits, [120, 240, 480, 600, 600, 600]);
+        assert!(!p.due(1000 + 599));
+        p.found(2000, update::CURRENT, None);
+        assert!(p.due(2000));
     }
 
     #[test]

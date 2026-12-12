@@ -36,6 +36,7 @@ import {
   setAutoConfigure,
   takeover,
   previewConfig,
+  relaunchApp,
   revertApply,
 } from "./lib/api";
 import { isNoHyprland, restoreSummary, takeoverSummary } from "./lib/conflicts";
@@ -101,6 +102,7 @@ export default function App() {
   const [autoOn, setAutoOn] = useState<boolean | null>(null);
   const [upd, setUpd] = useState<UpdateStatus | null>(null);
   const [autoUpdate, setAutoUpdate] = useState(true);
+  const [updateReady, setUpdateReady] = useState(false); // nueva versión instalada: reiniciar
   const [autoDlg, setAutoDlg] = useState<"enable" | "disable" | "restore" | null>(null);
   const [onboarded, setOnboarded] = useState(false);
   const [retrying, setRetrying] = useState(false);
@@ -391,6 +393,35 @@ export default function App() {
   const act = useRef({ apply: () => {}, discard: () => {}, undo: () => {}, nudge: (_dx: number, _dy: number) => {} });
   const showOnboarding = !!sysInfo?.firstRun && !onboarded && sysInfo.hyprlandRunning !== false;
   const modalOpen = showSettings || autoDlg !== null || showOnboarding || !!preview || showKeys || pending !== null || !!whatsNew || themeMenu;
+
+  // Nueva versión instalada (por el daemon en segundo plano o desde Ajustes): reiniciar la
+  // app sola en cuanto no haya trabajo a medias. Al volver a abrirse muestra las novedades.
+  useEffect(() => {
+    const un = listen("app-updated", () => setUpdateReady(true));
+    return () => {
+      un.then((f) => f());
+    };
+  }, []);
+  const relaunchBlocked = dirty || busy || pending !== null || autoDlg !== null || showOnboarding || !!preview;
+  const toldWaiting = useRef(false);
+  useEffect(() => {
+    if (!updateReady) return;
+    if (relaunchBlocked) {
+      if (!toldWaiting.current) {
+        toldWaiting.current = true;
+        flash("Nueva versión instalada: Display00 se reiniciará al terminar los cambios");
+      }
+      return;
+    }
+    flash("Nueva versión instalada: reiniciando Display00…");
+    const t = setTimeout(() => {
+      relaunchApp().catch((e) => {
+        setUpdateReady(false);
+        flash(`Actualizado, pero no se pudo reiniciar solo (${String(e)}): ciérralo y ábrelo de nuevo`, "error");
+      });
+    }, 1500);
+    return () => clearTimeout(t);
+  }, [updateReady, relaunchBlocked, flash]);
   // Novedades tras actualizar: una sola vez por arranque, sin solaparse con otros modales.
   useEffect(() => {
     if (!sysInfo || whatsNewChecked.current) return;
@@ -668,6 +699,7 @@ export default function App() {
           onUpdate={setUpd}
           autoUpdate={autoUpdate}
           onAutoUpdate={setAutoUpdate}
+          onInstalled={() => setUpdateReady(true)}
           onToast={flash}
           changelog={changelog}
         />

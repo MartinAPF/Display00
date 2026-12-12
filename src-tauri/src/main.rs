@@ -71,6 +71,13 @@ fn main() {
         return;
     }
 
+    // Relanzada tras una actualización: esperar a que se cierre la versión anterior.
+    if let Some(pid) = std::env::var_os(display00_lib::relaunch::WAIT_PID_ENV) {
+        // SAFETY: se ejecuta al inicio, antes de crear ningún hilo.
+        unsafe { std::env::remove_var(display00_lib::relaunch::WAIT_PID_ENV) };
+        display00_lib::relaunch::wait_for_previous(&pid.to_string_lossy());
+    }
+
     // WebKitGTK: el renderizador DMA-BUF consume ~35 MB más sin aportar nada a esta app.
     // Se respeta el valor si el usuario ya lo ha definido.
     if std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_none() {
