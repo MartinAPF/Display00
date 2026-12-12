@@ -1027,12 +1027,24 @@ mod tests {
     #[test]
     fn version_de_la_redireccion() {
         let base = "https://github.com/mmgonzalez66/Display00/releases";
-        assert_eq!(version_from_release_url(&format!("{base}/tag/v0.5.3")).as_deref(), Some("0.5.3"));
-        assert_eq!(version_from_release_url(&format!("{base}/tag/0.6.0?x=1")).as_deref(), Some("0.6.0"));
-        assert_eq!(version_from_release_url(&format!("{base}/tag/v1.2.3-rc.1")).as_deref(), Some("1.2.3"));
+        assert_eq!(
+            version_from_release_url(&format!("{base}/tag/v0.5.3")).as_deref(),
+            Some("0.5.3")
+        );
+        assert_eq!(
+            version_from_release_url(&format!("{base}/tag/0.6.0?x=1")).as_deref(),
+            Some("0.6.0")
+        );
+        assert_eq!(
+            version_from_release_url(&format!("{base}/tag/v1.2.3-rc.1")).as_deref(),
+            Some("1.2.3")
+        );
         // Sin versiones publicadas GitHub redirige a la lista.
         assert_eq!(version_from_release_url(base), None);
-        assert_eq!(version_from_release_url(&format!("{base}/tag/basura")), None);
+        assert_eq!(
+            version_from_release_url(&format!("{base}/tag/basura")),
+            None
+        );
     }
 
     #[test]

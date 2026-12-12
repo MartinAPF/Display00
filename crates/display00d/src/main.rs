@@ -846,7 +846,10 @@ mod tests {
     fn sondeo_instala_una_vez_por_version() {
         let mut p = Probe::default();
         let newer = "999.0.0";
-        assert!(!p.found(1000, update::CURRENT, None), "la versión actual no se instala");
+        assert!(
+            !p.found(1000, update::CURRENT, None),
+            "la versión actual no se instala"
+        );
         assert!(p.found(1000, newer, None));
         // Fallo o API aún sin la versión: no se reintenta cada minuto...
         assert!(!p.found(1000 + PROBE_EVERY, newer, None));
